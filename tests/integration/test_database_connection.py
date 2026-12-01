@@ -9,7 +9,7 @@ from main import app
 
 
 def test_missing_database_url(monkeypatch):
-    for name in ("DATABASE_URL", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "DATABASE_HOST"):
+    for name in ("DATABASE_URL", "TEST_DATABASE_URL", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "DATABASE_HOST"):
         monkeypatch.delenv(name, raising=False)
     get_engine.cache_clear()
     with pytest.raises(RuntimeError, match="DATABASE_URL"):
@@ -28,6 +28,7 @@ def test_session_uses_configured_engine(monkeypatch):
 
 def test_compose_connection_settings_escape_password(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
     monkeypatch.setenv("DATABASE_HOST", "db")
     monkeypatch.setenv("POSTGRES_USER", "postgres")
     monkeypatch.setenv("POSTGRES_PASSWORD", "test@password")
@@ -56,7 +57,7 @@ def test_health_checks_database(monkeypatch):
 
 
 def test_health_reports_missing_configuration(monkeypatch):
-    for name in ("DATABASE_URL", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "DATABASE_HOST"):
+    for name in ("DATABASE_URL", "TEST_DATABASE_URL", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "DATABASE_HOST"):
         monkeypatch.delenv(name, raising=False)
     get_engine.cache_clear()
     with TestClient(app) as client:
