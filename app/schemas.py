@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class CalculationType(str, Enum):
@@ -54,13 +54,12 @@ class CalculationCreate(BaseModel):
             raise ValueError(f"Type must be one of {valid_types}")
         return value
 
-    @field_validator("b")
-    @classmethod
-    def validate_no_divide_by_zero(cls, value: float, info) -> float:
+    @model_validator(mode="after")
+    def validate_no_divide_by_zero(self) -> "CalculationCreate":
         """Prevent division by zero."""
-        if info.data.get("type") == CalculationType.DIVIDE.value and value == 0:
+        if self.type == CalculationType.DIVIDE.value and self.b == 0:
             raise ValueError("Cannot divide by zero")
-        return value
+        return self
 
 
 class CalculationRead(BaseModel):

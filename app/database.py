@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
-    database_url: str | URL | None = os.environ.get("DATABASE_URL")
+    database_url: str | URL | None = os.environ.get("DATABASE_URL") or os.environ.get("TEST_DATABASE_URL")
     if not database_url:
         names = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "DATABASE_HOST")
         if not all(os.environ.get(name) for name in names):
-            raise RuntimeError("DATABASE_URL or PostgreSQL connection settings must be set")
+            raise RuntimeError("DATABASE_URL, TEST_DATABASE_URL, or PostgreSQL connection settings must be set")
         database_url = URL.create(
             "postgresql+psycopg",
             username=os.environ["POSTGRES_USER"],
