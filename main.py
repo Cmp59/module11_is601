@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator  # Use @validator for Pyd
 from fastapi.exceptions import RequestValidationError
 from app.operations import add, subtract, multiply, divide  # Ensure correct import path
 from app.database import get_db, get_engine
-from app.models import User
+from app.models import Base, User, Calculation
 from app.schemas import UserCreate, UserRead
 from app.security import hash_password
 from sqlalchemy import text
@@ -21,6 +21,16 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI()
+
+# Initialize database tables on startup
+@app.on_event("startup")
+def startup_event():
+    """Create all tables in the database on application startup."""
+    try:
+        Base.metadata.create_all(bind=get_engine())
+        logger.info("Database tables created successfully")
+    except Exception as e:
+        logger.error(f"Failed to create database tables: {e}")
 
 # Setup templates directory
 templates = Jinja2Templates(directory="templates")

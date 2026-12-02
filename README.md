@@ -12,6 +12,44 @@
 
 ---
 
+## Module 11: Calculation Model Testing
+
+**New Features (Module 11):**
+- SQLAlchemy `Calculation` model with fields: `a`, `b`, `type`, `result`, `user_id`, `created_at`
+- `CalculationType` enum supporting Add, Sub, Multiply, Divide operations
+- Pydantic schemas: `CalculationCreate` (with validation for divide-by-zero) and `CalculationRead`
+- Factory pattern (`CalculationFactory`) for clean operation routing and execution
+
+**Running Calculation Tests:**
+
+```bash
+# Run all unit tests (schemas + factory)
+pytest tests/unit/test_calculation_schemas.py tests/unit/test_calculation_factory.py -v
+
+# Run integration tests (requires TEST_DATABASE_URL)
+pytest tests/integration/test_calculation_model.py -v
+
+# Run all tests
+pytest tests/unit/ tests/integration/ -v
+```
+
+**Test Coverage:**
+- **Unit Tests**: 19 test cases
+  - 8 cases for CalculationCreate/CalculationRead schema validation
+  - 11 cases for factory operation selection and execution
+- **Integration Tests**: 6 test cases
+  - Database persistence and retrieval with PostgreSQL
+  - All operation types (Add, Sub, Multiply, Divide)
+  - Timestamp tracking and user relationships
+
+**CI/CD Pipeline:**
+GitHub Actions automatically:
+1. Runs all unit and integration tests on push to `main`
+2. Runs security scan (Trivy) on the Docker image
+3. Builds and pushes Docker image to [Docker Hub](https://hub.docker.com/r/cmp59/module10-is601) on success
+
+---
+
 # 📦 Project Setup
 
 ---
