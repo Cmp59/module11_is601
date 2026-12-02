@@ -8,8 +8,9 @@ from fastapi.exceptions import RequestValidationError
 from app.operations import add, subtract, multiply, divide  # Ensure correct import path
 from app.database import get_db, get_engine
 from app.models import Base, User, Calculation
-from app.schemas import UserCreate, UserRead
-from app.security import hash_password
+from app.factory import CalculationFactory
+from app.schemas import UserCreate, UserRead, CalculationCreate, CalculationRead
+from app.security import hash_password, verify_password
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -53,6 +54,11 @@ class OperationResponse(BaseModel):
 # Pydantic model for error response
 class ErrorResponse(BaseModel):
     error: str = Field(..., description="Error message")
+
+# Pydantic model for user login
+class UserLogin(BaseModel):
+    username: str = Field(..., description="Username")
+    password: str = Field(..., description="Password")
 
 # Custom Exception Handlers
 @app.exception_handler(HTTPException)
@@ -112,6 +118,19 @@ def create_user(user_data: UserCreate, db: Session = Depends(get_db)):
     db.refresh(user)
     return user
 
+@app.post("/users/login", response_model=UserRead, status_code=200, responses={401: {"model": ErrorResponse}})
+def login_user(login_data: UserLogin, db: Session = Depends(get_db)):
+    """
+    Login user with username and password.
+    Returns user data if credentials are valid.
+    """
+    user = db.query(User).filter(User.username == login_data.username).first()
+    
+    if not user or not verify_password(login_data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    
+    return user
+
 @app.post("/add", response_model=OperationResponse, responses={400: {"model": ErrorResponse}})
 async def add_route(operation: OperationRequest):
     """
@@ -162,6 +181,89 @@ async def divide_route(operation: OperationRequest):
     except Exception as e:
         logger.error(f"Divide Operation Internal Error: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
+
+@app.get("/calculations", response_model=list[CalculationRead], status_code=200)
+def get_calculations(user_id: int | None = None, db: Session = Depends(get_db)):
+    """
+    Browse all calculations. Optional: Filter by user_id
+    """
+    query = db.query(Calculation)
+    
+    if user_id is not None:
+        query = query.filter(Calculation.user_id == user_id)
+    
+    return query.all()
+
+@app.get("/calculations/{id}", response_model=CalculationRead, status_code=200, responses={404: {"model": ErrorResponse}})
+def get_calculation(id: int, db: Session = Depends(get_db)):
+    """
+    Get a specific calculation by ID
+    """
+    calc = db.query(Calculation).filter(Calculation.id == id).first()
+    
+    if not calc:
+        raise HTTPException(status_code=404, detail="Calculation not found")
+    
+    return calc
+
+@app.post("/calculations", response_model=CalculationRead, status_code=201, responses={400: {"model": ErrorResponse}})
+def create_calculation(calc_data: CalculationCreate, db: Session = Depends(get_db)):
+    """
+    Create a new calculation
+    """
+    result = CalculationFactory.execute(calc_data.type, calc_data.a, calc_data.b)
+    
+    calculation = Calculation(
+        a=calc_data.a,
+        b=calc_data.b,
+        type=calc_data.type,
+        result=result,
+        user_id=calc_data.user_id
+    )
+    
+    db.add(calculation)
+    db.commit()
+    db.refresh(calculation)
+    
+    return calculation
+
+@app.put("/calculations/{id}", response_model=CalculationRead, status_code=200, responses={404: {"model": ErrorResponse}})
+def update_calculation(id: int, calc_data: CalculationCreate, db: Session = Depends(get_db)):
+    """
+    Update a calculation
+    """
+    calc = db.query(Calculation).filter(Calculation.id == id).first()
+    
+    if not calc:
+        raise HTTPException(status_code=404, detail="Calculation not found")
+    
+    result = CalculationFactory.execute(calc_data.type, calc_data.a, calc_data.b)
+    
+    calc.a = calc_data.a
+    calc.b = calc_data.b
+    calc.type = calc_data.type
+    calc.result = result
+    calc.user_id = calc_data.user_id
+    
+    db.commit()
+    db.refresh(calc)
+    
+    return calc
+
+@app.delete("/calculations/{id}", status_code=204, responses={404: {"model": ErrorResponse}})
+def delete_calculation(id: int, db: Session = Depends(get_db)):
+    """
+    Delete a calculation
+    """
+    calc = db.query(Calculation).filter(Calculation.id == id).first()
+    
+    if not calc:
+        raise HTTPException(status_code=404, detail="Calculation not found")
+    
+    db.delete(calc)
+    db.commit()
+    
+    return None
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)
